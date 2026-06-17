@@ -1,0 +1,54 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+  <!-- Dark background with rounded corners -->
+  <rect width="512" height="512" rx="100" fill="#0d0d1a"/>
+
+  <!-- Outer glow ring -->
+  <rect x="40" y="40" width="432" height="432" rx="80" fill="none" stroke="#f1c40f" stroke-width="8" opacity="0.3"/>
+
+  <!-- Left lightning bolt -->
+  <polygon points="60,120 120,120 90,230 150,230 70,380 100,380 140,260 80,260 120,120" fill="#f1c40f" opacity="0.9"/>
+
+  <!-- Right lightning bolt -->
+  <polygon points="452,120 392,120 422,230 362,230 442,380 412,380 372,260 432,260 392,120" fill="#f1c40f" opacity="0.9"/>
+
+  <!-- Center fist — green (Hulk) -->
+  <!-- Palm -->
+  <rect x="156" y="220" width="200" height="160" rx="20" fill="#2ecc71"/>
+  <!-- Finger 1 -->
+  <rect x="164" y="160" width="42" height="80" rx="16" fill="#2ecc71"/>
+  <!-- Finger 2 -->
+  <rect x="216" y="148" width="42" height="88" rx="16" fill="#27ae60"/>
+  <!-- Finger 3 -->
+  <rect x="268" y="148" width="42" height="88" rx="16" fill="#27ae60"/>
+  <!-- Finger 4 -->
+  <rect x="318" y="160" width="38" height="76" rx="16" fill="#2ecc71"/>
+  <!-- Thumb -->
+  <rect x="116" y="240" width="52" height="88" rx="20" fill="#2ecc71"/>
+  <!-- Knuckle highlights -->
+  <rect x="166" y="218" width="40" height="12" rx="6" fill="#58d68d"/>
+  <rect x="218" y="206" width="40" height="12" rx="6" fill="#58d68d"/>
+  <rect x="270" y="206" width="40" height="12" rx="6" fill="#58d68d"/>
+  <rect x="320" y="218" width="36" height="12" rx="6" fill="#58d68d"/>
+  <!-- Wrist band -->
+  <rect x="156" y="356" width="200" height="24" rx="8" fill="#27ae60"/>
+
+  <!-- Impact stars top-center -->
+  <rect x="228" y="96" width="16" height="16" rx="4" fill="#e74c3c"/>
+  <rect x="252" y="80" width="16" height="16" rx="4" fill="#f39c12"/>
+  <rect x="276" y="96" width="16" height="16" rx="4" fill="#e74c3c"/>
+  <rect x="240" y="108" width="40" height="10" rx="4" fill="#f1c40f"/>
+
+  <!-- "DB" pixel text at bottom -->
+  <!-- D -->
+  <rect x="148" y="408" width="12" height="52" rx="3" fill="#f1c40f"/>
+  <rect x="160" y="408" width="28" height="12" rx="3" fill="#f1c40f"/>
+  <rect x="160" y="448" width="28" height="12" rx="3" fill="#f1c40f"/>
+  <rect x="188" y="420" width="12" height="28" rx="3" fill="#f1c40f"/>
+  <!-- B -->
+  <rect x="216" y="408" width="12" height="52" rx="3" fill="#f1c40f"/>
+  <rect x="228" y="408" width="24" height="10" rx="3" fill="#f1c40f"/>
+  <rect x="228" y="428" width="24" height="10" rx="3" fill="#f1c40f"/>
+  <rect x="228" y="450" width="24" height="10" rx="3" fill="#f1c40f"/>
+  <rect x="252" y="418" width="10" height="10" rx="3" fill="#f1c40f"/>
+  <rect x="252" y="440" width="10" height="10" rx="3" fill="#f1c40f"/>
+</svg>

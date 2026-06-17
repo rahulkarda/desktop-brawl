@@ -54,7 +54,7 @@ function createFighterWindow(characterId: CharacterId, x: number, y: number): Br
     backgroundColor: '#00000000',
     hasShadow: false, resizable: false,
     skipTaskbar: true, alwaysOnTop: true,
-    movable: false, focusable: false,
+    movable: false, focusable: true,
     type: 'panel',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -167,9 +167,6 @@ let _idCounter = 0
 
 export function startBattle(challengerId: CharacterId): void {
   if (battle.active) return
-  // Stop chaos mode if running — 11 simultaneous windows is too many
-  const chaos = require('./chaosEngine')
-  if (chaos.isActive()) chaos.stopChaos()
   const mainWin = getAvatarWindow()
   if (!mainWin || mainWin.isDestroyed()) return
 

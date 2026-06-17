@@ -27,6 +27,8 @@ import type { BrawlSoundName } from '@shared/types'
 // Read URL search params so battle/chaos windows know their character
 const urlParams = new URLSearchParams(window.location.search)
 const urlChar = urlParams.get('char') as CharacterId | null
+const isBattleWindow = urlParams.get('battle') === '1'
+const isChaosWindow = urlParams.get('chaos') === '1'
 
 function clamp(n: number, lo: number, hi: number): number { return Math.max(lo, Math.min(hi, n)) }
 
@@ -146,31 +148,49 @@ export function Avatar(): JSX.Element {
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0) return
+    if (funActive) {
+      // During play mode, just capture the pointer — no drag tracking
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      return
+    }
     isDragging.current = false
     pointerDownPos.current = { x: e.clientX, y: e.clientY }
     void window.api.avatar.dragStart(e.screenX, e.screenY)
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  }, [])
+  }, [funActive])
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    if (funActive) return // During play mode, ignore all drag tracking
     if (!pointerDownPos.current) return
     const dx = e.clientX - pointerDownPos.current.x
     const dy = e.clientY - pointerDownPos.current.y
     if (Math.sqrt(dx * dx + dy * dy) > 4) isDragging.current = true
     void window.api.avatar.dragTo(e.screenX, e.screenY)
-  }, [])
+  }, [funActive])
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
+    // Battle/chaos window: any click stops the mode
+    if (isBattleWindow && e.button === 0) {
+      void window.api.battle.stop()
+      pointerDownPos.current = null
+      return
+    }
+    if (isChaosWindow && e.button === 0) {
+      void window.api.chaos.stop()
+      pointerDownPos.current = null
+      return
+    }
+    // During play mode, any left-click always stops it — skip drag check
+    // because the window moving under the cursor falsely sets isDragging
+    if (funActive && e.button === 0) {
+      void window.api.avatar.funToggle()
+      rageClicks.current = []
+      pointerDownPos.current = null
+      return
+    }
     void window.api.avatar.dragEnd()
     if (!isDragging.current && e.button === 0) {
       const now = Date.now()
-      // Single click while play is active → stop play mode
-      if (funActive) {
-        void window.api.avatar.funToggle()
-        rageClicks.current = []
-        pointerDownPos.current = null
-        return
-      }
       // Otherwise rage-click tracking
       rageClicks.current = [...rageClicks.current.filter((t) => now - t < RAGE_CLICK_WINDOW_MS), now]
       if (rageClicks.current.length >= RAGE_CLICK_COUNT) {

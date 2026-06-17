@@ -38,7 +38,7 @@ function createChaosWindow(characterId: CharacterId, x: number, y: number): Brow
     width: ww, height: wh, x, y,
     frame: false, transparent: true, backgroundColor: '#00000000',
     hasShadow: false, resizable: false, skipTaskbar: true, alwaysOnTop: true,
-    movable: false, focusable: false, type: 'panel',
+    movable: false, focusable: true, type: 'panel',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: false
@@ -118,9 +118,6 @@ function tick(): void {
 
 export function startChaos(): void {
   if (chaos.active) return
-  // Stop battle mode if running — can't have both at once
-  const battle = require('./battleEngine')
-  if (battle.isActive()) battle.stopBattle()
   const mainWin = getAvatarWindow()
   if (mainWin && !mainWin.isDestroyed()) mainWin.hide()
 

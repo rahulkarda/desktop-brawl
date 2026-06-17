@@ -48,8 +48,9 @@ export function registerIpc(): void {
     const menu = Menu.buildFromTemplate([
       { label: funEngine.isActive() ? '⏹  Stop' : '▶  Play', click: () => funEngine.toggle(settings.characterId) },
       { label: battleEngine.isActive() ? '⚔️  Stop Battle' : '⚔️  Battle!', click: () => {
-        if (battleEngine.isActive()) battleEngine.stopBattle()
-        else battleEngine.startBattle(opp)
+        if (battleEngine.isActive()) { battleEngine.stopBattle(); return }
+        if (chaosEngine.isActive()) chaosEngine.stopChaos()
+        battleEngine.startBattle(opp)
       }},
       { label: '🃏  Change Character…', click: () => openPickerWindow() },
       { type: 'separator' },
@@ -79,15 +80,17 @@ export function registerIpc(): void {
 
   // ─── Battle mode ──────────────────────────────────
   ipcMain.handle(IPC.BATTLE_START, (_e, challengerId: CharacterId) => {
-    if (battleEngine.isActive()) battleEngine.stopBattle()
-    else battleEngine.startBattle(challengerId)
+    if (battleEngine.isActive()) { battleEngine.stopBattle(); return }
+    if (chaosEngine.isActive()) chaosEngine.stopChaos()
+    battleEngine.startBattle(challengerId)
   })
   ipcMain.handle(IPC.BATTLE_STOP, () => { battleEngine.stopBattle() })
 
   // ─── Chaos mode ───────────────────────────────────
   ipcMain.handle(IPC.CHAOS_START, () => {
-    if (chaosEngine.isActive()) chaosEngine.stopChaos()
-    else chaosEngine.startChaos()
+    if (chaosEngine.isActive()) { chaosEngine.stopChaos(); return }
+    if (battleEngine.isActive()) battleEngine.stopBattle()
+    chaosEngine.startChaos()
   })
   ipcMain.handle(IPC.CHAOS_STOP, () => { chaosEngine.stopChaos() })
 

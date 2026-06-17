@@ -1,13 +1,14 @@
 /**
  * IPC handlers — wires main/renderer bridge.
  */
-import { ipcMain, BrowserWindow } from 'electron'
+import { ipcMain, BrowserWindow, Menu, app } from 'electron'
 import { IPC } from '@shared/ipc'
 import { CHARACTERS } from '@shared/characters'
 import { settingsStore } from './settings'
 import * as funEngine from './funEngine'
 import * as battleEngine from './battleEngine'
 import * as chaosEngine from './chaosEngine'
+import { playMainSound } from './sound'
 import {
   startDrag, dragTo, endDrag,
   resizeAvatar, getLastLayout
@@ -19,6 +20,12 @@ export function broadcast(channel: string, payload?: unknown): void {
   for (const w of BrowserWindow.getAllWindows()) {
     if (!w.isDestroyed()) w.webContents.send(channel, payload)
   }
+}
+
+function doQuit(): void {
+  globalThis.__desktopBrawlQuitting = true
+  chaosEngine.stopChaos()
+  app.quit()
 }
 
 export function registerIpc(): void {
@@ -35,24 +42,22 @@ export function registerIpc(): void {
 
   // ─── Context menu ─────────────────────────────────
   ipcMain.handle(IPC.AVATAR_CONTEXT_MENU, () => {
-    const { Menu } = require('electron')
     const settings = settingsStore().get()
+    const ids = Object.keys(CHARACTERS) as CharacterId[]
+    const opp = ids.filter((id) => id !== settings.characterId)[Math.floor(Math.random() * (ids.length - 1))]
     const menu = Menu.buildFromTemplate([
-      { label: '▶  Play / Stop', click: () => funEngine.toggle(settings.characterId) },
-      { label: '⚔️  Battle!', click: () => {
-      const ids = Object.keys(CHARACTERS) as CharacterId[]
-        const opp = ids.filter((id) => id !== settings.characterId)[Math.floor(Math.random() * (ids.length - 1))]
+      { label: funEngine.isActive() ? '⏹  Stop' : '▶  Play', click: () => funEngine.toggle(settings.characterId) },
+      { label: battleEngine.isActive() ? '⚔️  Stop Battle' : '⚔️  Battle!', click: () => {
         if (battleEngine.isActive()) battleEngine.stopBattle()
         else battleEngine.startBattle(opp)
       }},
       { label: '🃏  Change Character…', click: () => openPickerWindow() },
       { type: 'separator' },
       { label: settings.mute ? '🔊 Unmute' : '🔇 Mute', click: () => {
-        const next = !settings.mute
-        settingsStore().update({ mute: next })
+        settingsStore().update({ mute: !settings.mute })
       }},
       { type: 'separator' },
-      { label: 'Quit Desktop Brawl', click: () => { require('electron').app.quit() } }
+      { label: 'Quit Desktop Brawl', click: doQuit }
     ])
     menu.popup()
   })
@@ -69,7 +74,7 @@ export function registerIpc(): void {
     const settings = settingsStore().get()
     const char = CHARACTERS[settings.characterId]
     broadcast(IPC.AVATAR_POWER_MOVE, { characterId: settings.characterId, emoji: char.powerEmoji })
-    require('./sound').playMainSound(char.powerSound)
+    playMainSound(char.powerSound)
   })
 
   // ─── Battle mode ──────────────────────────────────
@@ -92,5 +97,5 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.CHARACTER_SET, (_e, id: CharacterId) => { handleCharacterSet(id) })
 
   // ─── App quit ─────────────────────────────────────
-  ipcMain.handle(IPC.APP_QUIT, () => { require('electron').app.quit() })
+  ipcMain.handle(IPC.APP_QUIT, doQuit)
 }

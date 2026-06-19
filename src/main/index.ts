@@ -7,6 +7,7 @@ import { createAvatarWindow, getAvatarWindow } from './avatarWindow'
 import { registerIpc } from './ipcHandlers'
 import { createTray } from './tray'
 import * as chaosEngine from './chaosEngine'
+import * as battleEngine from './battleEngine'
 import { KONAMI } from '@shared/constants'
 
 const gotLock = app.requestSingleInstanceLock()
@@ -18,6 +19,11 @@ app.on('window-all-closed', () => { /* tray app — keep running */ })
 // ─── Konami code tracker ───────────────────────────────
 let konamiProgress = 0
 function handleKeyForKonami(key: string): void {
+  // x key: stop battle if active
+  if (key === 'x' || key === 'X') {
+    if (battleEngine.isActive()) battleEngine.stopBattle()
+    return
+  }
   if (key === KONAMI[konamiProgress]) {
     konamiProgress++
     if (konamiProgress === KONAMI.length) {

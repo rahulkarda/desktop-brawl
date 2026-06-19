@@ -271,31 +271,6 @@ export function Avatar(): JSX.Element {
         />
       )}
 
-      {/* ✕ stop button — only shown on battle windows */}
-      {isBattleWindow && (
-        <div
-          onClick={() => void window.api.battle.stop()}
-          style={{
-            position: 'absolute',
-            top: 0, right: 0,
-            width: 18, height: 18,
-            background: 'rgba(220,40,40,0.85)',
-            color: '#fff',
-            fontSize: 11,
-            fontWeight: 'bold',
-            fontFamily: 'monospace',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            borderRadius: 3,
-            cursor: 'pointer',
-            zIndex: 99999,
-            userSelect: 'none',
-            lineHeight: 1,
-          }}
-        >
-          ✕
-        </div>
-      )}
-
       <div
         style={{
           position: 'absolute',
@@ -303,7 +278,7 @@ export function Avatar(): JSX.Element {
           top: slotInsetY,
           width: size,
           height: size,
-          cursor: isBattleWindow ? 'grab' : 'grab'
+          cursor: 'grab'
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

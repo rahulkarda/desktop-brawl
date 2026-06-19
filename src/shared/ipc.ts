@@ -39,6 +39,9 @@ export const IPC = {
   BATTLE_STOP: 'battle:stop',
   BATTLE_STATE: 'battle:state',                   // broadcast: { active, fighters }
   BATTLE_FRAME: 'battle:frame',                   // broadcast: { id, x, y, rotateDeg, scaleX, scaleY }
+  BATTLE_DRAG_START: 'battle:drag-start',         // renderer → main: { fid, screenX, screenY }
+  BATTLE_DRAG_TO: 'battle:drag-to',               // renderer → main: { fid, screenX, screenY }
+  BATTLE_DRAG_END: 'battle:drag-end',             // renderer → main: { fid }
 
   // ─── Chaos mode ─────────────────────────────────────
   CHAOS_START: 'chaos:start',

@@ -309,13 +309,21 @@ function tick(): void {
   const windowOriginX = Math.round(state.ax - Math.floor((windowWidthPx - avatarSize) / 2))
   const windowOriginY = Math.round(state.ay - HALO_PX)
 
-  if (!Number.isFinite(windowOriginX) || !Number.isFinite(windowOriginY)) { stop(); return }
+  if (!Number.isFinite(windowOriginX) || !Number.isFinite(windowOriginY)) {
+    // Recover to center of display rather than stopping
+    const display = screen.getPrimaryDisplay()
+    state.ax = display.workArea.x + display.workArea.width / 2
+    state.ay = display.workArea.y + display.workArea.height - (Math.max(40, Math.min(120, settings.avatarSize))) - 4
+    state.vx = 0; state.vy = 0
+    return
+  }
 
   if (windowOriginX !== state.lastWinX || windowOriginY !== state.lastWinY) {
     try {
       win.setPosition(windowOriginX, windowOriginY, false)
     } catch {
-      stop(); return
+      if (win.isDestroyed()) { stop() }
+      return
     }
     state.lastWinX = windowOriginX
     state.lastWinY = windowOriginY

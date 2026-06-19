@@ -85,6 +85,15 @@ export function registerIpc(): void {
     battleEngine.startBattle(challengerId)
   })
   ipcMain.handle(IPC.BATTLE_STOP, () => { battleEngine.stopBattle() })
+  ipcMain.handle(IPC.BATTLE_DRAG_START, (_e, fid: string, screenX: number, screenY: number) => {
+    battleEngine.dragStart(fid, screenX, screenY)
+  })
+  ipcMain.handle(IPC.BATTLE_DRAG_TO, (_e, fid: string, screenX: number, screenY: number) => {
+    battleEngine.dragTo(fid, screenX, screenY)
+  })
+  ipcMain.handle(IPC.BATTLE_DRAG_END, (_e, fid: string) => {
+    battleEngine.dragEnd(fid)
+  })
 
   // ─── Chaos mode ───────────────────────────────────
   ipcMain.handle(IPC.CHAOS_START, () => {

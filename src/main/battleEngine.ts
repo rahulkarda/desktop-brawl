@@ -1,7 +1,7 @@
 /**
- * Battle mode — spawns a second BrowserWindow for an opponent character
- * and runs an independent physics simulation for it. Both characters
- * autonomously chase each other.
+ * Battle mode — spawns two BrowserWindows that chase each other.
+ * User can drag either fighter to separate them (referee mode);
+ * releasing resumes the fight. Battle stops only via stopBattle().
  */
 import { BrowserWindow, screen } from 'electron'
 import path from 'path'
@@ -24,6 +24,9 @@ interface FighterState {
   rotateDeg: number
   scaleX: number
   scaleY: number
+  dragging: boolean
+  dragOffsetX: number  // screen cursor X minus fighter ax at drag start
+  dragOffsetY: number
 }
 
 interface BattleState {
@@ -43,7 +46,7 @@ const battle: BattleState = {
 const TICK_MS = 16
 const BATTLE_SIZE = 64
 
-function createFighterWindow(characterId: CharacterId, x: number, y: number): BrowserWindow {
+function createFighterWindow(characterId: CharacterId, fid: string, x: number, y: number): BrowserWindow {
   const ww = Math.max(BATTLE_SIZE, 200)
   const wh = BATTLE_SIZE + 2 * HALO_PX
 
@@ -66,15 +69,15 @@ function createFighterWindow(characterId: CharacterId, x: number, y: number): Br
   w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
 
   const charParam = encodeURIComponent(characterId)
-  const isBattle = 'battle=1'
+  const fidParam = encodeURIComponent(fid)
 
   if (process.env['ELECTRON_RENDERER_URL']) {
     void w.loadURL(
-      `${process.env['ELECTRON_RENDERER_URL']}/avatar.html?char=${charParam}&${isBattle}`
+      `${process.env['ELECTRON_RENDERER_URL']}/avatar.html?char=${charParam}&battle=1&fid=${fidParam}`
     )
   } else {
     void w.loadFile(path.join(__dirname, '../renderer/avatar.html'), {
-      query: { char: characterId, battle: '1' }
+      query: { char: characterId, battle: '1', fid }
     })
   }
 
@@ -101,11 +104,14 @@ function tick(): void {
 
   for (const [fi, enemy] of [[f1, f2], [f2, f1]] as [FighterState, FighterState][]) {
     if (fi.win.isDestroyed()) continue
+
+    // While dragged by user: physics is frozen — position set directly in dragTo
+    if (fi.dragging) continue
+
     const char = CHARACTERS[fi.characterId]
     const GRAVITY = char.physics.gravity
     const runSpeed = char.physics.runSpeed
 
-    // Chase enemy
     const dx = enemy.ax - fi.ax
     const dy = enemy.ay - fi.ay
     const dist = Math.sqrt(dx * dx + dy * dy)
@@ -114,33 +120,30 @@ function tick(): void {
       fi.vx += (dx / dist) * runSpeed * dt * 3
       fi.vx = Math.max(-runSpeed * 1.5, Math.min(runSpeed * 1.5, fi.vx))
     } else {
-      // Close range — bounce off each other
       fi.vx = -(dx / (dist + 1)) * runSpeed * 0.8
       fi.vy = char.physics.jumpVy * 0.4
       playMainSound('battle-clash')
     }
 
     fi.vy += GRAVITY * dt
-
     fi.ax += fi.vx * dt
     fi.ay += fi.vy * dt
-
-    if (!Number.isFinite(fi.ax)) fi.ax = dxW + dw / 2
-    if (!Number.isFinite(fi.ay)) fi.ay = dyW + dh / 2
 
     const display = screen.getDisplayNearestPoint({ x: fi.ax, y: fi.ay })
     const { x: dxW, y: dyW, width: dw, height: dh } = display.workArea
     const floor = dyW + dh - BATTLE_SIZE - 4
     const ceiling = dyW + HALO_PX + 4
 
+    if (!Number.isFinite(fi.ax)) fi.ax = dxW + dw / 2
+    if (!Number.isFinite(fi.ay)) fi.ay = dyW + dh / 2
+
     if (fi.ax < dxW + 4) { fi.ax = dxW + 4; fi.vx = Math.abs(fi.vx) * char.physics.bounceDamping }
     if (fi.ax > dxW + dw - BATTLE_SIZE - 4) { fi.ax = dxW + dw - BATTLE_SIZE - 4; fi.vx = -Math.abs(fi.vx) * char.physics.bounceDamping }
     if (fi.ay > floor) { fi.ay = floor; fi.vy = -Math.abs(fi.vy) * char.physics.bounceDamping }
     if (fi.ay < ceiling) { fi.ay = ceiling; fi.vy = Math.max(60, Math.abs(fi.vy) * 0.5) }
 
-    // Visual squash based on velocity
     const speed = Math.sqrt(fi.vx * fi.vx + fi.vy * fi.vy)
-    fi.rotateDeg += (fi.vx * dt * 2)
+    fi.rotateDeg += fi.vx * dt * 2
     fi.scaleX = 1 + speed * 0.0003
     fi.scaleY = 1 - speed * 0.0002
 
@@ -178,15 +181,18 @@ export function startBattle(challengerId: CharacterId): void {
   const heroPos = { x: dx + 100, y: dy + dh - BATTLE_SIZE - 40 }
   const chalPos = { x: dx + dw - BATTLE_SIZE - 100, y: dy + dh - BATTLE_SIZE - 40 }
 
-  const heroWin = createFighterWindow(heroId, heroPos.x - HALO_PX, heroPos.y - HALO_PX)
-  const chalWin = createFighterWindow(challengerId, chalPos.x - HALO_PX, chalPos.y - HALO_PX)
+  const heroFid = `f${++_idCounter}`
+  const chalFid = `f${++_idCounter}`
+  const heroWin = createFighterWindow(heroId, heroFid, heroPos.x - HALO_PX, heroPos.y - HALO_PX)
+  const chalWin = createFighterWindow(challengerId, chalFid, chalPos.x - HALO_PX, chalPos.y - HALO_PX)
 
-  // hide main avatar during battle
   mainWin.hide()
 
   battle.fighters = [
-    { id: `f${++_idCounter}`, characterId: heroId, win: heroWin, ax: heroPos.x, ay: heroPos.y, vx: 0, vy: 0, rotateDeg: 0, scaleX: 1, scaleY: 1 },
-    { id: `f${++_idCounter}`, characterId: challengerId, win: chalWin, ax: chalPos.x, ay: chalPos.y, vx: 0, vy: 0, rotateDeg: 0, scaleX: 1, scaleY: 1 }
+    { id: heroFid, characterId: heroId, win: heroWin, ax: heroPos.x, ay: heroPos.y,
+      vx: 0, vy: 0, rotateDeg: 0, scaleX: 1, scaleY: 1, dragging: false, dragOffsetX: 0, dragOffsetY: 0 },
+    { id: chalFid, characterId: challengerId, win: chalWin, ax: chalPos.x, ay: chalPos.y,
+      vx: 0, vy: 0, rotateDeg: 0, scaleX: 1, scaleY: 1, dragging: false, dragOffsetX: 0, dragOffsetY: 0 }
   ]
   battle.lastTickAt = Date.now() - TICK_MS
   battle.active = true
@@ -204,9 +210,46 @@ export function stopBattle(): void {
   }
   battle.fighters = []
   broadcastBattleState()
-  // restore main avatar
   const mainWin = getAvatarWindow()
   if (mainWin && !mainWin.isDestroyed()) mainWin.show()
+}
+
+export function dragStart(fid: string, screenX: number, screenY: number): void {
+  const fi = battle.fighters.find((f) => f.id === fid)
+  if (!fi) return
+  fi.dragging = true
+  fi.dragOffsetX = screenX - fi.ax
+  fi.dragOffsetY = screenY - fi.ay
+  fi.vx = 0; fi.vy = 0
+}
+
+export function dragTo(fid: string, screenX: number, screenY: number): void {
+  const fi = battle.fighters.find((f) => f.id === fid)
+  if (!fi || !fi.dragging || fi.win.isDestroyed()) return
+  fi.ax = screenX - fi.dragOffsetX
+  fi.ay = screenY - fi.dragOffsetY
+  const ww = Math.max(fi.win.getSize()[0], 64)
+  const wx = Math.round(fi.ax - Math.floor((ww - BATTLE_SIZE) / 2))
+  const wy = Math.round(fi.ay - HALO_PX)
+  if (Number.isFinite(wx) && Number.isFinite(wy)) {
+    try { fi.win.setPosition(wx, wy, false) } catch { /* window destroyed */ }
+  }
+}
+
+export function dragEnd(fid: string): void {
+  const fi = battle.fighters.find((f) => f.id === fid)
+  if (!fi) return
+  fi.dragging = false
+  // Give a small nudge toward the enemy so it immediately re-engages
+  const enemy = battle.fighters.find((f) => f.id !== fid)
+  if (enemy) {
+    const dx = enemy.ax - fi.ax
+    const dy = enemy.ay - fi.ay
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1
+    const char = CHARACTERS[fi.characterId]
+    fi.vx = (dx / dist) * char.physics.runSpeed * 0.5
+    fi.vy = char.physics.jumpVy * 0.2
+  }
 }
 
 export function isActive(): boolean { return battle.active }

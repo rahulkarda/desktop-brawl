@@ -4,7 +4,7 @@
  * Handles:
  *   - Rendering the active character SVG
  *   - Play mode physics transforms (funFrame from main)
- *   - Drag to move
+ *   - Drag to move (normal) / drag to referee-separate (battle windows)
  *   - Scroll to resize
  *   - Rage-click detection (5 fast clicks → power move)
  *   - Screen shake (Hulk wall hit)
@@ -13,6 +13,7 @@
  *   - Konami code relay to main
  *   - Trail component
  *   - Right-click → context menu
+ *   - Battle window: ✕ button to stop battle, drag to separate fighters
  */
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -29,6 +30,7 @@ const urlParams = new URLSearchParams(window.location.search)
 const urlChar = urlParams.get('char') as CharacterId | null
 const isBattleWindow = urlParams.get('battle') === '1'
 const isChaosWindow = urlParams.get('chaos') === '1'
+const battleFid = urlParams.get('fid') ?? ''
 
 function clamp(n: number, lo: number, hi: number): number { return Math.max(lo, Math.min(hi, n)) }
 
@@ -54,7 +56,7 @@ export function Avatar(): JSX.Element {
   const [funFrame, setFunFrame] = useState<FunFrame | null>(null)
   const [powerEmoji, setPowerEmoji] = useState<string | null>(null)
   const [shaking, setShaking] = useState(false)
-  const [timeIdle, setTimeIdle] = useState(false)   // Batman night brood / Pikachu late-night sleep
+  const [timeIdle, setTimeIdle] = useState(false)
 
   const wheelAccum = useRef(0)
   const lastResize = useRef(0)
@@ -102,10 +104,8 @@ export function Avatar(): JSX.Element {
       playSound(name as BrawlSoundName)
     })
 
-    // ─── Konami listener ──────────────────────────────────
     const handleKey = (e: KeyboardEvent): void => {
       void window.api.app.sendKey(e.key)
-      // local tracking too
       if (e.key === KONAMI[konamiIdx]) {
         konamiIdx++
         if (konamiIdx === KONAMI.length) { konamiIdx = 0 }
@@ -115,7 +115,6 @@ export function Avatar(): JSX.Element {
     }
     window.addEventListener('keydown', handleKey)
 
-    // ─── Time-of-day check every minute ──────────────────
     const checkTime = (): void => {
       const idle =
         (characterId === 'batman' && isNight()) ||
@@ -134,7 +133,6 @@ export function Avatar(): JSX.Element {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Re-check time-of-day when character changes
   useEffect(() => {
     const idle =
       (characterId === 'batman' && isNight()) ||
@@ -148,50 +146,56 @@ export function Avatar(): JSX.Element {
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0) return
-    if (funActive) {
-      // During play mode, just capture the pointer — no drag tracking
-      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-      return
-    }
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    if (funActive) return  // play mode: capture only, no drag
     isDragging.current = false
     pointerDownPos.current = { x: e.clientX, y: e.clientY }
-    void window.api.avatar.dragStart(e.screenX, e.screenY)
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    if (isBattleWindow) {
+      void window.api.battle.dragStart(battleFid, e.screenX, e.screenY)
+    } else {
+      void window.api.avatar.dragStart(e.screenX, e.screenY)
+    }
   }, [funActive])
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    if (funActive) return // During play mode, ignore all drag tracking
+    if (funActive) return
     if (!pointerDownPos.current) return
     const dx = e.clientX - pointerDownPos.current.x
     const dy = e.clientY - pointerDownPos.current.y
     if (Math.sqrt(dx * dx + dy * dy) > 4) isDragging.current = true
-    void window.api.avatar.dragTo(e.screenX, e.screenY)
+    if (isBattleWindow) {
+      void window.api.battle.dragTo(battleFid, e.screenX, e.screenY)
+    } else {
+      void window.api.avatar.dragTo(e.screenX, e.screenY)
+    }
   }, [funActive])
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
-    // Battle/chaos window: any click stops the mode
-    if (isBattleWindow && e.button === 0) {
-      void window.api.battle.stop()
+    if (e.button !== 0) return
+
+    if (isBattleWindow) {
+      void window.api.battle.dragEnd(battleFid)
       pointerDownPos.current = null
       return
     }
-    if (isChaosWindow && e.button === 0) {
+
+    if (isChaosWindow) {
+      // chaos: click to stop (no drag in chaos)
       void window.api.chaos.stop()
       pointerDownPos.current = null
       return
     }
-    // During play mode, any left-click always stops it — skip drag check
-    // because the window moving under the cursor falsely sets isDragging
-    if (funActive && e.button === 0) {
+
+    if (funActive) {
       void window.api.avatar.funToggle()
       rageClicks.current = []
       pointerDownPos.current = null
       return
     }
+
     void window.api.avatar.dragEnd()
-    if (!isDragging.current && e.button === 0) {
+    if (!isDragging.current) {
       const now = Date.now()
-      // Otherwise rage-click tracking
       rageClicks.current = [...rageClicks.current.filter((t) => now - t < RAGE_CLICK_WINDOW_MS), now]
       if (rageClicks.current.length >= RAGE_CLICK_COUNT) {
         rageClicks.current = []
@@ -203,6 +207,7 @@ export function Avatar(): JSX.Element {
 
   // ─── Scroll to resize ───────────────────────────────────
   const handleWheel = useCallback((e: React.WheelEvent) => {
+    if (isBattleWindow) return
     const now = Date.now()
     if (now - lastResize.current < 80) return
     wheelAccum.current += e.deltaY
@@ -219,18 +224,15 @@ export function Avatar(): JSX.Element {
   // ─── Right-click ────────────────────────────────────────
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
-    void window.api.avatar.showContextMenu()
+    if (!isBattleWindow && !isChaosWindow) void window.api.avatar.showContextMenu()
   }, [])
 
-  // ─── Derived transform from funFrame ────────────────────
   const transform = funFrame
     ? `rotate(${funFrame.rotateDeg}deg) scaleX(${funFrame.scaleX}) scaleY(${funFrame.scaleY})`
     : undefined
 
-  // ─── Character SVG ──────────────────────────────────────
   const CharSvg = CHARACTER_SVGS[characterId]
 
-  // ─── Idle animation variant based on state ──────────────
   const idleVariant = timeIdle
     ? { scale: [1, 0.97, 1], transition: { duration: 3, repeat: Infinity, ease: 'easeInOut' } }
     : { scale: [1, 1.06, 1], transition: { duration: 4, repeat: Infinity, ease: 'easeInOut' } }
@@ -238,7 +240,6 @@ export function Avatar(): JSX.Element {
   const slotInsetX = layout?.slotInsetX ?? 0
   const slotInsetY = layout?.slotInsetY ?? HALO_PX
 
-  // Avatar screen center for trail
   const avatarCenterX = slotInsetX + size / 2
   const avatarCenterY = slotInsetY + size / 2
 
@@ -246,7 +247,6 @@ export function Avatar(): JSX.Element {
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative', overflow: 'visible' }}>
-      {/* Screen shake overlay — invisible div that triggers CSS anim */}
       {shaking && (
         <style>{`
           @keyframes shake {
@@ -262,7 +262,6 @@ export function Avatar(): JSX.Element {
         `}</style>
       )}
 
-      {/* Trail effect */}
       {funActive && (
         <Trail
           characterId={characterId}
@@ -272,7 +271,31 @@ export function Avatar(): JSX.Element {
         />
       )}
 
-      {/* Avatar slot — positioned via layout from main */}
+      {/* ✕ stop button — only shown on battle windows */}
+      {isBattleWindow && (
+        <div
+          onClick={() => void window.api.battle.stop()}
+          style={{
+            position: 'absolute',
+            top: 0, right: 0,
+            width: 18, height: 18,
+            background: 'rgba(220,40,40,0.85)',
+            color: '#fff',
+            fontSize: 11,
+            fontWeight: 'bold',
+            fontFamily: 'monospace',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            borderRadius: 3,
+            cursor: 'pointer',
+            zIndex: 99999,
+            userSelect: 'none',
+            lineHeight: 1,
+          }}
+        >
+          ✕
+        </div>
+      )}
+
       <div
         style={{
           position: 'absolute',
@@ -280,7 +303,7 @@ export function Avatar(): JSX.Element {
           top: slotInsetY,
           width: size,
           height: size,
-          cursor: 'grab'
+          cursor: isBattleWindow ? 'grab' : 'grab'
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -300,7 +323,6 @@ export function Avatar(): JSX.Element {
           <CharSvg width={size} height={size} />
         </motion.div>
 
-        {/* Time-idle indicator */}
         {timeIdle && !funActive && (
           <div style={{
             position: 'absolute', top: -14, left: size / 2 - 8,
@@ -310,7 +332,6 @@ export function Avatar(): JSX.Element {
           </div>
         )}
 
-        {/* Power move burst */}
         <AnimatePresence>
           {powerEmoji && (
             <motion.div
@@ -331,7 +352,6 @@ export function Avatar(): JSX.Element {
           )}
         </AnimatePresence>
 
-        {/* Character label on hover — small tooltip above */}
         <div style={{
           position: 'absolute', top: -22, left: '50%',
           transform: 'translateX(-50%)',

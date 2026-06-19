@@ -93,6 +93,12 @@ const api = {
     start: (challengerId: CharacterId): Promise<void> =>
       ipcRenderer.invoke(IPC.BATTLE_START, challengerId),
     stop: (): Promise<void> => ipcRenderer.invoke(IPC.BATTLE_STOP),
+    dragStart: (fid: string, screenX: number, screenY: number): Promise<void> =>
+      ipcRenderer.invoke(IPC.BATTLE_DRAG_START, fid, screenX, screenY),
+    dragTo: (fid: string, screenX: number, screenY: number): Promise<void> =>
+      ipcRenderer.invoke(IPC.BATTLE_DRAG_TO, fid, screenX, screenY),
+    dragEnd: (fid: string): Promise<void> =>
+      ipcRenderer.invoke(IPC.BATTLE_DRAG_END, fid),
     onState: (cb: (s: { active: boolean; fighters: { id: string; characterId: CharacterId }[] }) => void): (() => void) => {
       const fn = (_e: unknown, s: { active: boolean; fighters: { id: string; characterId: CharacterId }[] }): void => cb(s)
       ipcRenderer.on(IPC.BATTLE_STATE, fn)
